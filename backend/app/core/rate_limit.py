@@ -6,7 +6,7 @@ from collections import defaultdict, deque
 from fastapi import HTTPException, Request, status
 
 
-def _is_trusted_proxy(host: str) -> bool:
+def _is_private_or_loopback(host: str) -> bool:
     try:
         addr = ipaddress.ip_address(host)
         return addr.is_private or addr.is_loopback
@@ -15,20 +15,23 @@ def _is_trusted_proxy(host: str) -> bool:
 
 
 def get_client_ip(request: Request) -> str:
-    """Resolve client IP, honoring proxy headers only from trusted private/loopback proxies."""
+    """Resolve real client IP across trusted reverse-proxy hops (Caddy -> Nginx -> API)."""
     peer_host = request.client.host if request.client else "unknown"
-    if not _is_trusted_proxy(peer_host):
+    if not _is_private_or_loopback(peer_host):
         return peer_host
-
-    real_ip = request.headers.get("x-real-ip")
-    if real_ip:
-        return real_ip.strip()
 
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
         parts = [part.strip() for part in forwarded.split(",") if part.strip()]
+        for candidate in reversed(parts):
+            if not _is_private_or_loopback(candidate):
+                return candidate
         if parts:
             return parts[-1]
+
+    real_ip = request.headers.get("x-real-ip")
+    if real_ip:
+        return real_ip.strip()
 
     return peer_host
 

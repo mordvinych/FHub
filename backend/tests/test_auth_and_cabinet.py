@@ -372,3 +372,19 @@ def test_cookie_origin_validation_blocks_foreign_origin(client: TestClient) -> N
         headers={"Origin": "http://localhost:3000"},
     )
     assert same_origin.status_code == 200
+
+
+def test_rate_limit_extracts_rightmost_public_ip_from_proxy_chain(client: TestClient) -> None:
+    from starlette.requests import Request
+    from app.core.rate_limit import get_client_ip
+
+    scope = {
+        "type": "http",
+        "client": ("172.18.0.1", 12345),
+        "headers": [
+            (b"x-real-ip", b"172.18.0.1"),
+            (b"x-forwarded-for", b"9.9.9.9, 1.1.1.1, 172.18.0.1"),
+        ],
+    }
+    req = Request(scope)
+    assert get_client_ip(req) == "1.1.1.1"
