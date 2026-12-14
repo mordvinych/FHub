@@ -1,0 +1,88 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: fhub-db
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_USER: ${DB_USER:?DB_USER must be set in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+      POSTGRES_DB: ${DB_NAME:?DB_NAME must be set in .env}
+    ports:
+      - "127.0.0.1:${DB_PORT:?DB_PORT must be set in .env}:5432"
+    volumes:
+      - fhub_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:?} -d ${DB_NAME:?}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fhub-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      APP_NAME: ${APP_NAME:?APP_NAME must be set in .env}
+      APP_VERSION: ${APP_VERSION:?APP_VERSION must be set in .env}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      DB_USER: ${DB_USER:?DB_USER must be set in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+      DB_HOST: ${DB_HOST:?DB_HOST must be set in .env}
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:?DB_NAME must be set in .env}
+      BACKEND_HOST: ${BACKEND_HOST:?BACKEND_HOST must be set in .env}
+      BACKEND_PORT: ${BACKEND_PORT:?BACKEND_PORT must be set in .env}
+      FRONTEND_PORT: ${FRONTEND_PORT:?FRONTEND_PORT must be set in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS must be set in .env}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set in .env}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:?ACCESS_TOKEN_EXPIRE_MINUTES must be set in .env}
+      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:?REFRESH_TOKEN_EXPIRE_DAYS must be set in .env}
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:?TOTP_ENCRYPTION_KEY must be set in .env}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:?BACKEND_PORT must be set in .env}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: fhub-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    env_file:
+      - .env
+    ports:
+      - "${FRONTEND_PORT:?FRONTEND_PORT must be set in .env}:80"
+
+  ngrok:
+    profiles:
+      - tunnel
+    image: ngrok/ngrok:latest
+    container_name: fhub-ngrok
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    env_file:
+      - .env
+    command:
+      - "http"
+      - "frontend:80"
+      - "--log=stdout"
+
+volumes:
+  fhub_pgdata:
