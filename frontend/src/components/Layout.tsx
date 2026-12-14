@@ -97,6 +97,16 @@ export function Layout({ children }: LayoutProps) {
               <span>{user ? 'Кабинет' : 'Войти'}</span>
             </Link>
 
+            <Link
+              to={user ? '/cabinet' : '/login'}
+              onClick={() => setMobileOpen(false)}
+              aria-label={user ? 'Личный кабинет' : 'Войти'}
+              title={user ? 'Личный кабинет' : 'Войти'}
+              className="btn-navy-outline inline-flex h-9 w-9 items-center justify-center rounded-xl sm:hidden"
+            >
+              <UserIcon className="h-4 w-4 text-[#1D3CCA] dark:text-[#60A5FA]" />
+            </Link>
+
             <button
               type="button"
               onClick={() => setMobileOpen((prev) => !prev)}
@@ -134,19 +144,6 @@ export function Layout({ children }: LayoutProps) {
                   )}
                 </NavLink>
               ))}
-              <NavLink
-                to={user ? '/cabinet' : '/login'}
-                onClick={() => setMobileOpen(false)}
-                className={({ isActive }) =>
-                  `flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium ${
-                    isActive
-                      ? 'border border-[#1D3CCA]/25 bg-[#1D3CCA]/8 text-[#1D3CCA] dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-[#60A5FA]'
-                      : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.04] dark:hover:text-white'
-                  }`
-                }
-              >
-                <span>{user ? 'Личный кабинет' : 'Войти'}</span>
-              </NavLink>
             </nav>
           </div>
         )}

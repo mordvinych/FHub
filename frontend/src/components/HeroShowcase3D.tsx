@@ -22,58 +22,57 @@ export function HeroShowcase3D() {
       return;
     }
 
-    let targetX = -0.25; // subtle resting 3D angle
-    let targetY = 0.15;
-    let currentX = targetX;
-    let currentY = targetY;
+    let targetX = 0;
+    let targetY = 0;
+    let currentX = 0;
+    let currentY = 0;
     let isInside = false;
     let rafId = 0;
 
-    const handleMouseMove = (e: MouseEvent) => {
-      const rect = container.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
-      // Normalized -1..1 from center
-      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-      targetX = Math.max(-1, Math.min(1, nx));
-      targetY = Math.max(-1, Math.min(1, ny));
-      isInside = true;
-    };
-
-    const handleMouseLeave = () => {
-      isInside = false;
-      targetX = -0.25;
-      targetY = 0.15;
+    const resetStyles = () => {
+      if (sceneRef.current) sceneRef.current.style.transform = '';
+      if (backWindowRef.current) backWindowRef.current.style.transform = '';
+      if (lessonCardRef.current) lessonCardRef.current.style.transform = '';
+      if (quizCardRef.current) quizCardRef.current.style.transform = '';
+      if (sheenRef.current) sheenRef.current.style.background = '';
     };
 
     const tick = () => {
-      const ease = isInside ? 0.14 : 0.07;
+      const ease = isInside ? 0.16 : 0.12;
       currentX += (targetX - currentX) * ease;
       currentY += (targetY - currentY) * ease;
 
-      const rotateY = currentX * 11; // deg
-      const rotateX = -currentY * 9; // deg
+      if (!isInside && Math.abs(currentX) < 0.004 && Math.abs(currentY) < 0.004) {
+        currentX = 0;
+        currentY = 0;
+        resetStyles();
+        rafId = 0;
+        return;
+      }
+
+      const rotateY = currentX * 6; // subtle crisp hover tilt
+      const rotateX = -currentY * 5;
 
       if (sceneRef.current) {
-        sceneRef.current.style.transform = `perspective(1200px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg)`;
+        sceneRef.current.style.transform = `perspective(1400px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg)`;
       }
 
       if (backWindowRef.current) {
-        const tx = currentX * 6;
-        const ty = currentY * 6;
-        backWindowRef.current.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0px)`;
+        const tx = Math.round(currentX * 5);
+        const ty = Math.round(currentY * 5);
+        backWindowRef.current.style.transform = `translate3d(${tx}px, ${ty}px, 0px)`;
       }
 
       if (lessonCardRef.current) {
-        const tx = currentX * 18;
-        const ty = currentY * 14;
-        lessonCardRef.current.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 46px)`;
+        const tx = Math.round(currentX * 14);
+        const ty = Math.round(currentY * 11);
+        lessonCardRef.current.style.transform = `translate3d(${tx}px, ${ty}px, 0px)`;
       }
 
       if (quizCardRef.current) {
-        const tx = currentX * 26;
-        const ty = currentY * 20;
-        quizCardRef.current.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 78px)`;
+        const tx = Math.round(currentX * 20);
+        const ty = Math.round(currentY * 15);
+        quizCardRef.current.style.transform = `translate3d(${tx}px, ${ty}px, 0px)`;
       }
 
       if (sheenRef.current) {
@@ -85,14 +84,39 @@ export function HeroShowcase3D() {
       rafId = window.requestAnimationFrame(tick);
     };
 
+    const startLoop = () => {
+      if (rafId === 0) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const rect = container.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      // Normalized -1..1 from center
+      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+      targetX = Math.max(-1, Math.min(1, nx));
+      targetY = Math.max(-1, Math.min(1, ny));
+      isInside = true;
+      startLoop();
+    };
+
+    const handleMouseLeave = () => {
+      isInside = false;
+      targetX = 0;
+      targetY = 0;
+      startLoop();
+    };
+
     container.addEventListener('mousemove', handleMouseMove, { passive: true });
     container.addEventListener('mouseleave', handleMouseLeave);
-    rafId = window.requestAnimationFrame(tick);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
       container.removeEventListener('mousemove', handleMouseMove);
       container.removeEventListener('mouseleave', handleMouseLeave);
+      resetStyles();
     };
   }, []);
 
@@ -104,16 +128,12 @@ export function HeroShowcase3D() {
       {/* Dynamic ambient glow behind 3D stack */}
       <div className="pointer-events-none absolute inset-4 rounded-full bg-[#2563EB]/14 blur-3xl dark:bg-[#2563EB]/28" />
 
-      {/* 3D Preserve-3D Scene */}
-      <div
-        ref={sceneRef}
-        style={{ transformStyle: 'preserve-3d' }}
-        className="relative will-change-transform"
-      >
-        {/* Back macOS window (Layer Z = 0) */}
+      {/* Layered Interactive Scene */}
+      <div ref={sceneRef} className="relative">
+        {/* Back macOS window */}
         <div
           ref={backWindowRef}
-          className="surface-card relative ml-auto w-[92%] overflow-hidden rounded-2xl p-5 shadow-[0_24px_55px_-20px_rgba(15,23,42,0.18)] will-change-transform dark:shadow-[0_30px_65px_-20px_rgba(0,0,0,0.8)]"
+          className="surface-card relative ml-auto w-[92%] overflow-hidden rounded-2xl p-5 shadow-[0_24px_55px_-20px_rgba(15,23,42,0.18)] dark:shadow-[0_30px_65px_-20px_rgba(0,0,0,0.8)]"
         >
           <div ref={sheenRef} className="pointer-events-none absolute inset-0" />
 
@@ -200,10 +220,10 @@ export function HeroShowcase3D() {
           </div>
         </div>
 
-        {/* Front-Left Floating Lesson Card (Layer Z = +46px) */}
+        {/* Front-Left Floating Lesson Card */}
         <div
           ref={lessonCardRef}
-          className="surface-card relative z-10 -mt-36 w-[60%] min-w-[235px] rounded-2xl p-4 shadow-[0_28px_55px_-18px_rgba(29,60,202,0.22)] transition-shadow duration-300 hover:border-[#1D3CCA]/45 hover:shadow-[0_32px_60px_-14px_rgba(29,60,202,0.34)] will-change-transform sm:-mt-40 sm:w-[55%] dark:shadow-[0_28px_60px_-16px_rgba(0,0,0,0.85)]"
+          className="surface-card relative z-10 -mt-36 w-[60%] min-w-[235px] rounded-2xl p-4 shadow-[0_28px_55px_-18px_rgba(29,60,202,0.22)] transition-shadow duration-300 hover:border-[#1D3CCA]/45 hover:shadow-[0_32px_60px_-14px_rgba(29,60,202,0.34)] sm:-mt-40 sm:w-[55%] dark:shadow-[0_28px_60px_-16px_rgba(0,0,0,0.85)]"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -257,10 +277,10 @@ export function HeroShowcase3D() {
           </Link>
         </div>
 
-        {/* Top-Right Floating Practice Quiz Card (Layer Z = +78px) */}
+        {/* Top-Right Floating Practice Quiz Card */}
         <div
           ref={quizCardRef}
-          className="surface-card relative z-20 -mt-44 ml-auto w-[56%] min-w-[215px] rounded-2xl p-4 shadow-[0_32px_65px_-18px_rgba(15,23,42,0.22)] transition-shadow duration-300 hover:border-[#1D3CCA]/45 hover:shadow-[0_36px_70px_-14px_rgba(29,60,202,0.3)] will-change-transform sm:absolute sm:top-2 sm:right-0 sm:mt-0 sm:w-[45%] dark:shadow-[0_32px_65px_-16px_rgba(0,0,0,0.9)]"
+          className="surface-card relative z-20 -mt-44 ml-auto w-[56%] min-w-[215px] rounded-2xl p-4 shadow-[0_32px_65px_-18px_rgba(15,23,42,0.22)] transition-shadow duration-300 hover:border-[#1D3CCA]/45 hover:shadow-[0_36px_70px_-14px_rgba(29,60,202,0.3)] sm:absolute sm:top-2 sm:right-0 sm:mt-0 sm:w-[45%] dark:shadow-[0_32px_65px_-16px_rgba(0,0,0,0.9)]"
         >
           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
             Практикум:
