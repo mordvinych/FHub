@@ -106,13 +106,6 @@ export function HomePage() {
                 <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#D4EE4F] text-[#0F172A]">
                   <Check className="h-2.5 w-2.5 stroke-[3]" />
                 </span>
-                <span>Без регистрации</span>
-              </span>
-              <span className="text-slate-300 dark:text-white/20">•</span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#D4EE4F] text-[#0F172A]">
-                  <Check className="h-2.5 w-2.5 stroke-[3]" />
-                </span>
                 <span>Актуальные вклады банков</span>
               </span>
               <span className="text-slate-300 dark:text-white/20">•</span>
